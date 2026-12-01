@@ -24,6 +24,7 @@ import contextvars
 import importlib
 import os
 import re
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -170,6 +171,28 @@ class ConfigValueError(ConfigWriteError):
 
     def __init__(self, message: str, *, code: str = "config_value_invalid") -> None:
         super().__init__(message, code=code)
+
+
+def user_config_ignored() -> bool:
+    """``--ignore-user-config`` / ``HERMES_IGNORE_USER_CONFIG=1``."""
+    return os.environ.get("HERMES_IGNORE_USER_CONFIG") == "1"
+
+
+class IgnoredUserConfig(dict):
+    """The defaults view ``load_config`` serves while :func:`user_config_ignored`."""
+
+
+IGNORED_SAVE_WARNING = "config.yaml is ignored in this run (--ignore-user-config): the change was not saved"
+
+
+def skip_ignored_save(data: Any) -> bool:
+    """Whether *data* is an :class:`IgnoredUserConfig`, warning if so. Written back, the defaults
+    view would reset every setting the user chose, and no diff of it can tell an edit that sets a
+    default from no edit at all."""
+    if not isinstance(data, IgnoredUserConfig):
+        return False
+    print(f"Warning: {IGNORED_SAVE_WARNING}", file=sys.stderr)
+    return True
 
 
 def drop_other_access(path: Path) -> None:
